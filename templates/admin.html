@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - Dynamic Configuration{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3">
+                    <i class="fas fa-cog text-primary"></i>
+                    Dynamic Upload Configuration
+                </h1>
+                <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left"></i> Back to Upload
+                </a>
+            </div>
+            
+            <!-- Flash messages -->
+            {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert alert-info alert-dismissible fade show" role="alert">
+                            <i class="fas fa-info-circle"></i>
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+    </div>
+    
+    <div class="row">
+        <!-- Current Configuration -->
+        <div class="col-md-6 mb-4">
+            <div class="card border-primary">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-info-circle"></i>
+                        Current Configuration
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-sm-6 mb-3">
+                            <div class="text-center p-3 bg-light rounded">
+                                <h3 class="text-primary mb-1" id="current-max-files">{{ limits.max_files_per_request }}</h3>
+                                <small class="text-muted">Max Files per Upload</small>
+                            </div>
+                        </div>
+                        <div class="col-sm-6 mb-3">
+                            <div class="text-center p-3 bg-light rounded">
+                                <h3 class="text-success mb-1" id="current-max-single">{{ limits.max_single_file_size_mb }}MB</h3>
+                                <small class="text-muted">Max Single File Size</small>
+                            </div>
+                        </div>
+                        <div class="col-12 mb-3">
+                            <div class="text-center p-3 bg-light rounded">
+                                <h3 class="text-warning mb-1" id="current-max-total">{{ limits.max_total_size_mb }}MB</h3>
+                                <small class="text-muted">Max Total Upload Size</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Quick Actions -->
+                    <div class="mt-3">
+                        <h6 class="text-muted mb-2">Quick Actions</h6>
+                        <div class="btn-group w-100" role="group">
+                            <button type="button" class="btn btn-outline-warning" onclick="increaseLimits()">
+                                <i class="fas fa-arrow-up"></i> +50%
+                            </button>
+                            <button type="button" class="btn btn-outline-success" onclick="setHighLimits()">
+                                <i class="fas fa-rocket"></i> High Performance
+                            </button>
+                            <button type="button" class="btn btn-outline-info" onclick="refreshConfig()">
+                                <i class="fas fa-sync"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Configuration Form -->
+        <div class="col-md-6 mb-4">
+            <div class="card border-success">
+                <div class="card-header bg-success text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-edit"></i>
+                        Update Configuration
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('web_update_config') }}" id="config-form">
+                        <div class="mb-3">
+                            <label for="max_files" class="form-label">
+                                <i class="fas fa-file-alt text-primary"></i>
+                                Max Files per Upload
+                            </label>
+                            <input type="number" class="form-control" id="max_files" name="max_files" 
+                                   value="{{ limits.max_files_per_request }}" min="1" max="200" required>
+                            <div class="form-text">Recommended: 10-50 files</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="max_single_size_mb" class="form-label">
+                                <i class="fas fa-file text-success"></i>
+                                Max Single File Size (MB)
+                            </label>
+                            <input type="number" class="form-control" id="max_single_size_mb" name="max_single_size_mb" 
+                                   value="{{ limits.max_single_file_size_mb }}" min="1" max="500" step="0.1" required>
+                            <div class="form-text">Recommended: 10-100 MB</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="max_total_size_mb" class="form-label">
+                                <i class="fas fa-hdd text-warning"></i>
+                                Max Total Upload Size (MB)
+                            </label>
+                            <input type="number" class="form-control" id="max_total_size_mb" name="max_total_size_mb" 
+                                   value="{{ limits.max_total_size_mb }}" min="1" max="2000" step="0.1" required>
+                            <div class="form-text">Recommended: 50-500 MB</div>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-save"></i>
+                                Update Configuration
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="resetForm()">
+                                <i class="fas fa-undo"></i>
+                                Reset to Current
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- API Information -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-info">
+                <div class="card-header bg-info text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-code"></i>
+                        API Endpoints
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <h6 class="text-info">GET Current Config</h6>
+                            <code>GET /api/config</code>
+                            <p class="small text-muted mt-1">Returns current upload limits</p>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <h6 class="text-success">Update Config</h6>
+                            <code>POST /api/config</code>
+                            <p class="small text-muted mt-1">Update limits via JSON payload</p>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <h6 class="text-warning">Quick Increase</h6>
+                            <code>POST /api/increase-limits</code>
+                            <p class="small text-muted mt-1">Increase all limits by 50%</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript for Dynamic Updates -->
+<script>
+// Function to refresh configuration display
+async function refreshConfig() {
+    try {
+        const response = await fetch('/api/config');
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            // Update display
+            document.getElementById('current-max-files').textContent = data.current_limits.max_files_per_request;
+            document.getElementById('current-max-single').textContent = data.current_limits.max_single_file_size_mb + 'MB';
+            document.getElementById('current-max-total').textContent = data.current_limits.max_total_size_mb + 'MB';
+            
+            // Update form values
+            document.getElementById('max_files').value = data.current_limits.max_files_per_request;
+            document.getElementById('max_single_size_mb').value = data.current_limits.max_single_file_size_mb;
+            document.getElementById('max_total_size_mb').value = data.current_limits.max_total_size_mb;
+            
+            showAlert('Configuration refreshed successfully!', 'success');
+        }
+    } catch (error) {
+        showAlert('Failed to refresh configuration: ' + error.message, 'danger');
+    }
+}
+
+// Function to increase limits by 50%
+async function increaseLimits() {
+    try {
+        const response = await fetch('/api/increase-limits', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        });
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            showAlert(data.message, 'success');
+            await refreshConfig();
+        } else {
+            showAlert('Failed to increase limits: ' + data.error, 'danger');
+        }
+    } catch (error) {
+        showAlert('Failed to increase limits: ' + error.message, 'danger');
+    }
+}
+
+// Function to set high performance limits
+async function setHighLimits() {
+    if (confirm('This will set limits to 100 files, 100MB per file, 1GB total. Continue?')) {
+        try {
+            const response = await fetch('/api/set-high-limits', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            const data = await response.json();
+            
+            if (data.status === 'success') {
+                showAlert(data.message, 'success');
+                await refreshConfig();
+            } else {
+                showAlert('Failed to set high limits: ' + data.error, 'danger');
+            }
+        } catch (error) {
+            showAlert('Failed to set high limits: ' + error.message, 'danger');
+        }
+    }
+}
+
+// Function to reset form to current values
+function resetForm() {
+    refreshConfig();
+}
+
+// Function to show alerts
+function showAlert(message, type) {
+    const alertContainer = document.querySelector('.container .row .col-12');
+    const alert = document.createElement('div');
+    alert.className = `alert alert-${type} alert-dismissible fade show`;
+    alert.innerHTML = `
+        <i class="fas fa-info-circle"></i>
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    // Insert after the title row
+    const titleRow = alertContainer.querySelector('.d-flex');
+    titleRow.parentNode.insertBefore(alert, titleRow.nextSibling);
+    
+    // Auto-dismiss after 5 seconds
+    setTimeout(() => {
+        if (alert.parentNode) {
+            alert.remove();
+        }
+    }, 5000);
+}
+
+// Form validation
+document.getElementById('config-form').addEventListener('submit', function(e) {
+    const maxFiles = parseInt(document.getElementById('max_files').value);
+    const maxSingle = parseFloat(document.getElementById('max_single_size_mb').value);
+    const maxTotal = parseFloat(document.getElementById('max_total_size_mb').value);
+    
+    if (maxTotal < maxSingle) {
+        e.preventDefault();
+        showAlert('Max total size must be greater than or equal to max single file size!', 'warning');
+        return false;
+    }
+    
+    if (maxFiles * maxSingle > maxTotal * 2) {
+        if (!confirm('Warning: Max files × Max single size is much larger than max total size. This might cause upload failures. Continue anyway?')) {
+            e.preventDefault();
+            return false;
+        }
+    }
+});
+
+// Auto-refresh every 30 seconds
+setInterval(refreshConfig, 30000);
+</script>
+{% endblock %}

@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Documents - Document Classifier{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3">
+                <i class="fas fa-cloud-upload-alt me-2"></i>
+                Upload Documents for Classification
+            </h1>
+        </div>
+        
+        <!-- Upload Form -->
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <form action="{{ url_for('upload_files') }}" method="post" enctype="multipart/form-data" id="uploadForm">
+                    <div class="upload-area" id="uploadArea">
+                        <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
+                        <h5>Drag and drop files here</h5>
+                        <p class="text-muted mb-3">or click to browse and select files</p>
+                        <input type="file" name="files[]" multiple accept=".txt,.pdf,.doc,.docx,.rtf" 
+                               class="form-control d-none" id="fileInput">
+                        <button type="button" class="btn btn-outline-primary" onclick="document.getElementById('fileInput').click()">
+                            <i class="fas fa-folder-open me-1"></i>
+                            Choose Files
+                        </button>
+                    </div>
+                    
+                    <!-- Selected Files Display -->
+                    <div id="selectedFiles" class="mt-4" style="display: none;">
+                        <h6>Selected Files:</h6>
+                        <div id="filesList"></div>
+                    </div>
+                    
+                    <!-- Submit Button -->
+                    <div class="text-center mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg" id="submitBtn" disabled>
+                            <i class="fas fa-paper-plane me-2"></i>
+                            Upload and Classify Documents
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Supported File Types -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Upload Limits & Supported File Types
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-primary">Supported Formats:</h6>
+                        <ul class="list-unstyled mb-0">
+                            <li><i class="fas fa-file-alt text-primary me-2"></i>Text files (.txt)</li>
+                            <li><i class="fas fa-file-pdf text-danger me-2"></i>PDF documents (.pdf)</li>
+                            <li><i class="fas fa-file-word text-info me-2"></i>Word documents (.doc, .docx)</li>
+                            <li><i class="fas fa-file text-secondary me-2"></i>Rich Text Format (.rtf)</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-success">Upload Limits:</h6>
+                        <ul class="list-unstyled mb-0">
+                            <li><i class="fas fa-file-upload text-success me-2"></i>Maximum file size: <strong>20MB</strong></li>
+                            <li><i class="fas fa-layer-group text-success me-2"></i>Maximum files per upload: <strong>10 files</strong></li>
+                            <li><i class="fas fa-cloud-upload-alt text-success me-2"></i>Total upload size limit: <strong>100MB</strong></li>
+                            <li><i class="fas fa-info-circle text-warning me-2"></i>Large uploads may take longer to process</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- API Examples -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-code me-1"></i>
+                    API Usage Examples
+                </h6>
+            </div>
+            <div class="card-body">
+                <p class="mb-3">You can also use our API endpoints to upload and classify documents programmatically:</p>
+                
+                <div class="mb-3">
+                    <h6>Upload Files via API:</h6>
+                    <pre class="bg-light p-2 rounded"><code>POST /api/upload
+Content-Type: multipart/form-data
+files[]: (file1), (file2), ...</code></pre>
+                </div>
+                
+                <div class="mb-3">
+                    <h6>Get All Documents:</h6>
+                    <pre class="bg-light p-2 rounded"><code>GET /api/documents</code></pre>
+                </div>
+                
+                <div class="mb-3">
+                    <h6>Get Documents by Priority:</h6>
+                    <pre class="bg-light p-2 rounded"><code>GET /api/documents/priority/{HIGH|MEDIUM|LOW}</code></pre>
+                </div>
+                
+                <div class="mb-3">
+                    <h6>Get Model Information:</h6>
+                    <pre class="bg-light p-2 rounded"><code>GET /api/model/info</code></pre>
+                </div>
+                
+                <div class="mb-3">
+                    <h6>Get Statistics:</h6>
+                    <pre class="bg-light p-2 rounded"><code>GET /api/stats</code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const selectedFiles = document.getElementById('selectedFiles');
+    const filesList = document.getElementById('filesList');
+    const submitBtn = document.getElementById('submitBtn');
+
+    // Drag and drop functionality
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        uploadArea.addEventListener(eventName, preventDefaults, false);
+        document.body.addEventListener(eventName, preventDefaults, false);
+    });
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        uploadArea.addEventListener(eventName, highlight, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        uploadArea.addEventListener(eventName, unhighlight, false);
+    });
+
+    uploadArea.addEventListener('drop', handleDrop, false);
+    uploadArea.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', handleFileSelect);
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    function highlight() {
+        uploadArea.classList.add('dragover');
+    }
+
+    function unhighlight() {
+        uploadArea.classList.remove('dragover');
+    }
+
+    function handleDrop(e) {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        
+        // Update the file input
+        fileInput.files = files;
+        displaySelectedFiles(files);
+    }
+
+    function handleFileSelect(e) {
+        const files = e.target.files;
+        displaySelectedFiles(files);
+    }
+
+    function displaySelectedFiles(files) {
+        if (files.length === 0) {
+            selectedFiles.style.display = 'none';
+            submitBtn.disabled = true;
+            return;
+        }
+
+        // Validate file count
+        if (files.length > 10) {
+            alert('Maximum 10 files allowed per upload. Please select fewer files.');
+            fileInput.value = '';
+            selectedFiles.style.display = 'none';
+            submitBtn.disabled = true;
+            return;
+        }
+
+        selectedFiles.style.display = 'block';
+        filesList.innerHTML = '';
+        
+        let totalSize = 0;
+        let hasErrors = false;
+        
+        Array.from(files).forEach((file, index) => {
+            const fileItem = document.createElement('div');
+            fileItem.className = 'file-item d-flex justify-content-between align-items-center';
+            
+            const fileName = file.name.length > 50 ? file.name.substring(0, 50) + '...' : file.name;
+            const fileSizeMB = (file.size / 1024 / 1024);
+            const maxSizeMB = 20;
+            
+            totalSize += fileSizeMB;
+            
+            let statusIcon = '';
+            let statusClass = '';
+            
+            if (fileSizeMB > maxSizeMB) {
+                statusIcon = '<i class="fas fa-exclamation-triangle text-danger me-1"></i>';
+                statusClass = 'border-danger';
+                hasErrors = true;
+            } else {
+                statusIcon = '<i class="fas fa-check-circle text-success me-1"></i>';
+                statusClass = 'border-success';
+            }
+            
+            fileItem.className += ` ${statusClass}`;
+            fileItem.innerHTML = `
+                <div>
+                    ${statusIcon}
+                    <i class="fas fa-file me-2"></i>
+                    <strong>${fileName}</strong>
+                    <small class="text-muted ms-2">(${fileSizeMB.toFixed(2)} MB)</small>
+                    ${fileSizeMB > maxSizeMB ? '<br><small class="text-danger">File too large (max 20MB)</small>' : ''}
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFile(${index})">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+            
+            filesList.appendChild(fileItem);
+        });
+
+        // Add total size info
+        const totalSizeElement = document.createElement('div');
+        totalSizeElement.className = 'mt-2 p-2 bg-light rounded';
+        
+        let totalSizeClass = 'text-success';
+        let totalSizeIcon = 'check-circle';
+        let totalSizeMessage = '';
+        
+        if (totalSize > 100) {
+            totalSizeClass = 'text-danger';
+            totalSizeIcon = 'exclamation-triangle';
+            totalSizeMessage = ' - Exceeds 100MB limit';
+            hasErrors = true;
+        } else if (totalSize > 80) {
+            totalSizeClass = 'text-warning';
+            totalSizeIcon = 'exclamation-circle';
+            totalSizeMessage = ' - Close to 100MB limit';
+        }
+        
+        totalSizeElement.innerHTML = `
+            <i class="fas fa-${totalSizeIcon} ${totalSizeClass} me-1"></i>
+            <strong>Total Upload Size: ${totalSize.toFixed(2)} MB / 100 MB${totalSizeMessage}</strong>
+        `;
+        
+        filesList.appendChild(totalSizeElement);
+
+        submitBtn.disabled = hasErrors;
+        
+        if (hasErrors) {
+            submitBtn.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>Fix Errors to Upload';
+            submitBtn.className = 'btn btn-danger btn-lg';
+        } else {
+            submitBtn.innerHTML = '<i class="fas fa-paper-plane me-2"></i>Upload and Classify Documents';
+            submitBtn.className = 'btn btn-primary btn-lg';
+        }
+    }
+
+    // Function to remove a file (would need more complex implementation for actual removal)
+    window.removeFile = function(index) {
+        // This is a simplified version - in a real app, you'd need to manage the FileList properly
+        console.log('Remove file at index:', index);
+    };
+
+    // Form validation
+    document.getElementById('uploadForm').addEventListener('submit', function(e) {
+        if (fileInput.files.length === 0) {
+            e.preventDefault();
+            alert('Please select at least one file to upload.');
+        }
+    });
+});
+</script>
+{% endblock %}

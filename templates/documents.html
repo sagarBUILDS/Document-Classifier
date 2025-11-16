@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+
+{% block title %}Documents - Document Classifier{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3">
+                <i class="fas fa-file-alt me-2"></i>
+                Classified Documents
+            </h1>
+            <a href="{{ url_for('index') }}" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i>
+                Upload More Documents
+            </a>
+        </div>
+
+        {% if documents %}
+            <!-- Statistics Cards -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card text-white bg-danger">
+                        <div class="card-body">
+                            <h5 class="card-title">
+                                <i class="fas fa-exclamation-triangle me-1"></i>
+                                High Priority
+                            </h5>
+                            <h2 class="mb-0">{{ documents | selectattr('priority', 'equalto', 'HIGH') | list | length }}</h2>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-white bg-warning">
+                        <div class="card-body">
+                            <h5 class="card-title">
+                                <i class="fas fa-clock me-1"></i>
+                                Medium Priority
+                            </h5>
+                            <h2 class="mb-0">{{ documents | selectattr('priority', 'equalto', 'MEDIUM') | list | length }}</h2>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-white bg-success">
+                        <div class="card-body">
+                            <h5 class="card-title">
+                                <i class="fas fa-check-circle me-1"></i>
+                                Low Priority
+                            </h5>
+                            <h2 class="mb-0">{{ documents | selectattr('priority', 'equalto', 'LOW') | list | length }}</h2>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-white bg-info">
+                        <div class="card-body">
+                            <h5 class="card-title">
+                                <i class="fas fa-files-o me-1"></i>
+                                Total Documents
+                            </h5>
+                            <h2 class="mb-0">{{ documents | length }}</h2>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-6">
+                            <label for="priorityFilter" class="form-label">Filter by Priority:</label>
+                            <select id="priorityFilter" class="form-select">
+                                <option value="">All Priorities</option>
+                                <option value="HIGH">High Priority</option>
+                                <option value="MEDIUM">Medium Priority</option>
+                                <option value="LOW">Low Priority</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="searchInput" class="form-label">Search Documents:</label>
+                            <input type="text" id="searchInput" class="form-control" placeholder="Search by filename...">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Documents Table -->
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-list me-1"></i>
+                        Document List
+                    </h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0" id="documentsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Filename</th>
+                                    <th>Priority</th>
+                                    <th>Confidence</th>
+                                    <th>Upload Date</th>
+                                    <th>File Size</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for doc in documents | sort(attribute='upload_date', reverse=true) %}
+                                <tr class="document-row" data-priority="{{ doc.priority }}" data-filename="{{ doc.filename | lower }}">
+                                    <td>
+                                        <i class="fas fa-file-alt me-2 text-muted"></i>
+                                        <strong>{{ doc.filename }}</strong>
+                                        <br>
+                                        <small class="text-muted">ID: {{ doc.id[:8] }}...</small>
+                                    </td>
+                                    <td>
+                                        <span class="badge priority-badge-{{ doc.priority.lower() }} text-white">
+                                            {% if doc.priority == 'HIGH' %}
+                                                <i class="fas fa-exclamation-triangle me-1"></i>
+                                            {% elif doc.priority == 'MEDIUM' %}
+                                                <i class="fas fa-clock me-1"></i>
+                                            {% else %}
+                                                <i class="fas fa-check-circle me-1"></i>
+                                            {% endif %}
+                                            {{ doc.priority }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <span class="me-2">{{ "%.0f" | format(doc.confidence * 100) }}%</span>
+                                            <div class="progress confidence-bar flex-grow-1" style="width: 60px;">
+                                                <div class="progress-bar
+                                                    {% if doc.confidence >= 0.7 %}bg-success
+                                                    {% elif doc.confidence >= 0.5 %}bg-warning
+                                                    {% else %}bg-danger{% endif %}"
+                                                    role="progressbar" 
+                                                    style="width: {{ doc.confidence * 100 }}%"
+                                                    aria-valuenow="{{ doc.confidence * 100 }}" 
+                                                    aria-valuemin="0" 
+                                                    aria-valuemax="100">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <small>{{ doc.upload_date[:19] | replace('T', ' ') }}</small>
+                                    </td>
+                                    <td>
+                                        <small>{{ "%.2f" | format(doc.file_size / 1024 / 1024) }} MB</small>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" 
+                                                    onclick="showDocumentDetails('{{ doc.id }}')">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-success btn-sm" 
+                                                    onclick="reclassifyDocument('{{ doc.id }}')">
+                                                <i class="fas fa-redo"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        {% else %}
+            <!-- Empty State -->
+            <div class="text-center py-5">
+                <div class="card">
+                    <div class="card-body py-5">
+                        <i class="fas fa-file-upload fa-4x text-muted mb-4"></i>
+                        <h4>No Documents Yet</h4>
+                        <p class="text-muted mb-4">Start by uploading some documents to see their priority classification.</p>
+                        <a href="{{ url_for('index') }}" class="btn btn-primary btn-lg">
+                            <i class="fas fa-cloud-upload-alt me-2"></i>
+                            Upload Your First Document
+                        </a>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Document Details Modal -->
+<div class="modal fade" id="documentModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Document Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="modalContent">
+                <!-- Content will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const priorityFilter = document.getElementById('priorityFilter');
+    const searchInput = document.getElementById('searchInput');
+    const documentRows = document.querySelectorAll('.document-row');
+
+    // Filter functionality
+    function filterDocuments() {
+        const selectedPriority = priorityFilter.value;
+        const searchTerm = searchInput.value.toLowerCase();
+
+        documentRows.forEach(row => {
+            const priority = row.dataset.priority;
+            const filename = row.dataset.filename;
+            
+            const priorityMatch = !selectedPriority || priority === selectedPriority;
+            const searchMatch = !searchTerm || filename.includes(searchTerm);
+            
+            row.style.display = (priorityMatch && searchMatch) ? '' : 'none';
+        });
+
+        // Update table visibility
+        const visibleRows = Array.from(documentRows).filter(row => row.style.display !== 'none');
+        const table = document.getElementById('documentsTable');
+        
+        if (visibleRows.length === 0 && (selectedPriority || searchTerm)) {
+            if (!document.getElementById('noResults')) {
+                const noResults = document.createElement('tr');
+                noResults.id = 'noResults';
+                noResults.innerHTML = `
+                    <td colspan="6" class="text-center py-4 text-muted">
+                        <i class="fas fa-search me-2"></i>
+                        No documents found matching your criteria.
+                    </td>
+                `;
+                table.querySelector('tbody').appendChild(noResults);
+            }
+        } else {
+            const existingNoResults = document.getElementById('noResults');
+            if (existingNoResults) {
+                existingNoResults.remove();
+            }
+        }
+    }
+
+    priorityFilter.addEventListener('change', filterDocuments);
+    searchInput.addEventListener('input', filterDocuments);
+
+    // Document details function
+    window.showDocumentDetails = function(documentId) {
+        fetch(`/api/documents/${documentId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.document) {
+                    const doc = data.document;
+                    const modalContent = document.getElementById('modalContent');
+                    modalContent.innerHTML = `
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>File Information</h6>
+                                <table class="table table-sm">
+                                    <tr><th>Filename:</th><td>${doc.filename}</td></tr>
+                                    <tr><th>File Size:</th><td>${(doc.file_size / 1024 / 1024).toFixed(2)} MB</td></tr>
+                                    <tr><th>Upload Date:</th><td>${doc.upload_date.replace('T', ' ').substring(0, 19)}</td></tr>
+                                    <tr><th>Document ID:</th><td>${doc.id}</td></tr>
+                                </table>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Classification Results</h6>
+                                <table class="table table-sm">
+                                    <tr><th>Priority:</th><td><span class="badge priority-badge-${doc.priority.toLowerCase()} text-white">${doc.priority}</span></td></tr>
+                                    <tr><th>Confidence:</th><td>${(doc.confidence * 100).toFixed(0)}%</td></tr>
+                                    <tr><th>Last Classified:</th><td>${doc.last_classified || 'On upload'}</td></tr>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                    
+                    const modal = new bootstrap.Modal(document.getElementById('documentModal'));
+                    modal.show();
+                } else {
+                    alert('Document not found');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error loading document details');
+            });
+    };
+
+    // Reclassify function
+    window.reclassifyDocument = function(documentId) {
+        if (confirm('Are you sure you want to reclassify this document?')) {
+            const button = event.target.closest('button');
+            const originalHtml = button.innerHTML;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            button.disabled = true;
+
+            fetch(`/api/documents/${documentId}/reclassify`, {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    alert(`Document reclassified as ${data.priority} with ${(data.confidence * 100).toFixed(0)}% confidence`);
+                    location.reload(); // Refresh the page to show updated data
+                } else {
+                    alert('Error reclassifying document: ' + (data.error || 'Unknown error'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error reclassifying document');
+            })
+            .finally(() => {
+                button.innerHTML = originalHtml;
+                button.disabled = false;
+            });
+        }
+    };
+});
+</script>
+{% endblock %}
